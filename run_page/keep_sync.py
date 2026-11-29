@@ -247,6 +247,12 @@ def get_all_keep_tracks(
             print(f"parsing keep id {run}")
             try:
                 run_data = get_single_run_data(s, headers, run, api)
+                if (
+                    run_data
+                    and run_data.get("data", {}).get("dataType") == "outdoorWalking"
+                ):
+                    print(f"skip walking id {run}")
+                    continue
                 track = parse_raw_data_to_nametuple(
                     run_data, old_gpx_ids, old_tcx_ids, with_gpx, with_tcx
                 )
