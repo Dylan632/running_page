@@ -309,12 +309,6 @@ def parse_points_to_gpx(run_data, run_points_data, sport_type):
         else:
             # Absolute timestamp in seconds / deciseconds / milliseconds.
             point_ms = to_ms(stamp)
-        if index == 1:
-            print(
-                f"DEBUG {activity_id}: startTime={run_data.get('startTime')!r} "
-                f"endTime={run_data.get('endTime')!r} first_stamp={stamp} "
-                f"point_ms={point_ms}"
-            )
 
         track_point = gpxpy.gpx.GPXTrackPoint(
             latitude=point["latitude"],
