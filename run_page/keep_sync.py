@@ -289,15 +289,6 @@ def parse_points_to_gpx(run_data, run_points_data, sport_type):
     if end_ms < start_ms:
         raise ValueError(f"Keep activity {activity_id}: endTime precedes startTime")
 
-    # Allow one second for rounding at the activity boundaries.
-    lower_ms = start_ms - 1000
-    upper_ms = end_ms + 1000
-    previous_ms = lower_ms
-    print(
-        f"DEBUG {activity_id}: startTime={run_data.get('startTime')!r} "
-        f"endTime={run_data.get('endTime')!r} start_ms={start_ms} end_ms={end_ms}"
-    )
-
     gpx = gpxpy.gpx.GPX()
     namespace = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
     gpx.nsmap["gpxtpx"] = namespace
@@ -312,24 +303,19 @@ def parse_points_to_gpx(run_data, run_points_data, sport_type):
 
     for index, point in enumerate(run_points_data, start=1):
         stamp = int(point["timestamp"])
-        candidates = {
-            start_ms + stamp * 100,  # Relative deciseconds
-            stamp * 100,  # Unix deciseconds
-            stamp,  # Unix milliseconds
-        }
-        valid_times = [
-            candidate
-            for candidate in candidates
-            if previous_ms <= candidate <= upper_ms
-        ]
-        if len(valid_times) != 1:
-            raise ValueError(
-                f"Keep activity {activity_id}, point {index}: "
-                f"timestamp {stamp} has {len(valid_times)} valid interpretations"
+        if stamp < TIMESTAMP_THRESHOLD_IN_DECISECOND:
+            # Relative deciseconds since the activity start.
+            point_ms = start_ms + stamp * 100
+        else:
+            # Absolute timestamp in seconds / deciseconds / milliseconds.
+            point_ms = to_ms(stamp)
+        if index == 1:
+            print(
+                f"DEBUG {activity_id}: startTime={run_data.get('startTime')!r} "
+                f"endTime={run_data.get('endTime')!r} first_stamp={stamp} "
+                f"point_ms={point_ms}"
             )
 
-        point_ms = valid_times[0]
-        previous_ms = point_ms
         track_point = gpxpy.gpx.GPXTrackPoint(
             latitude=point["latitude"],
             longitude=point["longitude"],
