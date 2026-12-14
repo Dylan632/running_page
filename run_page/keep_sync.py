@@ -55,6 +55,19 @@ TIMESTAMP_THRESHOLD_IN_DECISECOND = 3_600_000  # Threshold for target timestamp 
 TRANS_GCJ02_TO_WGS84 = True
 
 
+def to_ms(ts):
+    """Normalize a Keep timestamp to milliseconds.
+
+    Keep has changed the unit of ``startTime``/``endTime`` over time: some
+    payloads return microseconds (15+ digits) while others return milliseconds
+    (13 digits). Point ``timestamp`` values are always milliseconds.
+    """
+    ts = int(ts)
+    if ts > 10**14:  # microseconds
+        return ts // 1000
+    return ts
+
+
 def login(session, mobile, password):
     headers = {
         "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:78.0) Gecko/20100101 Firefox/78.0",
@@ -121,7 +134,8 @@ def parse_raw_data_to_nametuple(
     # 5898009e387e28303988f3b7_9223370441312156007_rn middle
     keep_id = run_data["id"].split("_")[1]
 
-    start_time = run_data["startTime"]
+    start_time = to_ms(run_data["startTime"])
+    end_time = to_ms(run_data["endTime"])
     avg_heart_rate = None
     elevation_gain = None
     decoded_hr_data = []
@@ -183,7 +197,7 @@ def parse_raw_data_to_nametuple(
     start_date = datetime.fromtimestamp(start_time // 1000, tz=UTC)
     tz_name = run_data.get("timezone", "")
     start_date_local = adjust_time(start_date, tz_name)
-    end = datetime.fromtimestamp(run_data["endTime"] // 1000, tz=UTC)
+    end = datetime.fromtimestamp(end_time // 1000, tz=UTC)
     end_local = adjust_time(end, tz_name)
     if not run_data["duration"]:
         print(f"ID {keep_id} has no total time just ignore please check")
@@ -205,7 +219,7 @@ def parse_raw_data_to_nametuple(
         "distance": run_data["distance"],
         "moving_time": timedelta(seconds=run_data["duration"]),
         "elapsed_time": timedelta(
-            seconds=int((run_data["endTime"] - run_data["startTime"]) // 1000)
+            seconds=int((end_time - start_time) // 1000)
         ),
         "average_speed": run_data["distance"] / run_data["duration"],
         "elevation_gain": elevation_gain,
@@ -266,8 +280,8 @@ def get_all_keep_tracks(
 
 def parse_points_to_gpx(run_data, run_points_data, sport_type):
     """Convert Keep track points to GPX with validated UTC timestamps."""
-    start_ms = int(run_data["startTime"])
-    end_ms = int(run_data["endTime"])
+    start_ms = to_ms(run_data["startTime"])
+    end_ms = to_ms(run_data["endTime"])
     activity_id = run_data.get("id", "<unknown>")
     if end_ms < start_ms:
         raise ValueError(f"Keep activity {activity_id}: endTime precedes startTime")
@@ -339,7 +353,7 @@ def parse_points_to_tcx(run_data, run_points_data, sport_type):
 
     # note that the timestamp of a point is decisecond(分秒)
     fit_start_time = datetime.fromtimestamp(
-        run_data.get("startTime") // 1000, tz=UTC
+        to_ms(run_data.get("startTime")) // 1000, tz=UTC
     ).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # Root node
@@ -391,7 +405,7 @@ def parse_points_to_tcx(run_data, run_points_data, sport_type):
         # Time
         # note that the timestamp of a point is decisecond(分秒)
         time_stamp = datetime.fromtimestamp(
-            (run_data.get("startTime") // 1000 + point.get("timestamp") // 10),
+            (to_ms(run_data.get("startTime")) // 1000 + point.get("timestamp") // 10),
             tz=UTC,
         ).strftime("%Y-%m-%dT%H:%M:%SZ")
         time_label = ET.Element("Time")
