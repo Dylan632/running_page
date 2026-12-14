@@ -59,14 +59,17 @@ def to_ms(ts):
     """Normalize a Keep timestamp to milliseconds.
 
     Keep has changed the unit of ``startTime``/``endTime`` across payload
-    versions: seconds (10 digits), milliseconds (13 digits) and microseconds
-    (15+ digits). Point ``timestamp`` values are always milliseconds.
+    versions: seconds (10 digits), deciseconds (11 digits), milliseconds
+    (13 digits) and microseconds (15+ digits). Point ``timestamp`` values are
+    always milliseconds.
     """
     ts = int(ts)
     if ts > 10**14:  # microseconds
         return ts // 1000
     if ts > 10**11:  # milliseconds
         return ts
+    if ts > 10**10:  # deciseconds
+        return ts * 100
     return ts * 1000  # seconds
 
 
@@ -290,6 +293,10 @@ def parse_points_to_gpx(run_data, run_points_data, sport_type):
     lower_ms = start_ms - 1000
     upper_ms = end_ms + 1000
     previous_ms = lower_ms
+    print(
+        f"DEBUG {activity_id}: startTime={run_data.get('startTime')!r} "
+        f"endTime={run_data.get('endTime')!r} start_ms={start_ms} end_ms={end_ms}"
+    )
 
     gpx = gpxpy.gpx.GPX()
     namespace = "http://www.garmin.com/xmlschemas/TrackPointExtension/v1"
