@@ -58,14 +58,16 @@ TRANS_GCJ02_TO_WGS84 = True
 def to_ms(ts):
     """Normalize a Keep timestamp to milliseconds.
 
-    Keep has changed the unit of ``startTime``/``endTime`` over time: some
-    payloads return microseconds (15+ digits) while others return milliseconds
-    (13 digits). Point ``timestamp`` values are always milliseconds.
+    Keep has changed the unit of ``startTime``/``endTime`` across payload
+    versions: seconds (10 digits), milliseconds (13 digits) and microseconds
+    (15+ digits). Point ``timestamp`` values are always milliseconds.
     """
     ts = int(ts)
     if ts > 10**14:  # microseconds
         return ts // 1000
-    return ts
+    if ts > 10**11:  # milliseconds
+        return ts
+    return ts * 1000  # seconds
 
 
 def login(session, mobile, password):
@@ -218,9 +220,7 @@ def parse_raw_data_to_nametuple(
         "start_latlng": start_latlng,
         "distance": run_data["distance"],
         "moving_time": timedelta(seconds=run_data["duration"]),
-        "elapsed_time": timedelta(
-            seconds=int((end_time - start_time) // 1000)
-        ),
+        "elapsed_time": timedelta(seconds=int((end_time - start_time) // 1000)),
         "average_speed": run_data["distance"] / run_data["duration"],
         "elevation_gain": elevation_gain,
         "location_country": str(run_data.get("region", "")),
